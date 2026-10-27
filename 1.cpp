@@ -2,7 +2,7 @@
 #include <vector>
 #include <memory>
 #include <unordered_set>
-
+#include <fstream>
 #define LOG 0
 using std::cout,std::vector;
 
@@ -122,20 +122,23 @@ public:
 
     }
 
-    void printMatrix(){
+    void printMatrix(std::fstream& file){
         cout<<"\n = = = MATRIX = = = \n";
         for(int i =1;i<matrix.size();i++){
             if(blocked_vertexes.find(i) != blocked_vertexes.end()){
-            //continue;
+            continue;
             cout<<"b";
             }
+            file<<i<<" | ";
             cout<<i<<" | ";
             for(int j = 0;j<matrix[i].size();j++){
                 
-                    cout<<matrix[i][j]<<" - ";
+                    cout<<matrix[i][j]<<" ";
+                    file<<matrix[i][j]<<" ";
                 
             }
             cout<<"\n";
+            file<<"\n";
         }
         cout<<"\n = = = END = = = \n";
     }
@@ -146,18 +149,22 @@ public:
 
 
 int main(){
+    std::fstream file1("gui/gui1",std::ios::out);
+    std::fstream file2("gui/gui2",std::ios::out);
     Graph y(5);
     y.add_vertex();
     y.add_vertex();
+    y.add_edge(3,1);
     y.add_edge(5,1);
     y.add_edge(5,2);
     y.add_edge(5,3);
-    y.printMatrix();
+    y.printMatrix(file1);
     cout<<y.get_edges_count()<<'\n';
-    y.erase_vertex(3);
+    
     y.pull(1,5);
-    y.printMatrix();
+    y.printMatrix(file2);
     cout<<y.get_edges_count()<<'\n';
-          
+    file1.close();
+    file2.close();         
     return 0;
 }
