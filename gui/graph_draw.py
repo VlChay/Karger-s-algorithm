@@ -69,37 +69,33 @@ def main():
     edges1 = load_edges(file1)
     edges2 = load_edges(file2)
 
-    G = nx.Graph()
-    G.add_edges_from(edges1)
-    G.add_edges_from(edges2)
+    G1 = nx.Graph()
+    G1.add_edges_from(edges1)
+    G2 = nx.Graph()
+    G2.add_edges_from(edges2)
 
-    if G.number_of_nodes() == 0:
-        print("Граф пустой или нет подходящих строк", file=sys.stderr)
+    if G1.number_of_nodes() == 0 and G2.number_of_nodes() == 0:
+        print("Оба графа пустые или нет подходящих строк", file=sys.stderr)
         sys.exit(1)
 
-    pos = nx.spring_layout(G, seed=123)
+    pos1 = nx.spring_layout(G1, seed=123)
+    pos2 = nx.spring_layout(G2, seed=123)
 
-    plt.figure(figsize=(10, 8))
+    fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 8))
 
-    nx.draw_networkx_nodes(G, pos, node_size=700, node_color="#d6eaff")
-    nx.draw_networkx_labels(G, pos, font_size=10, font_weight="bold")
+    nx.draw_networkx_nodes(G1, pos1, ax=ax1, node_size=700, node_color="#d6eaff")
+    nx.draw_networkx_edges(G1, pos1, ax=ax1, width=2.0, edge_color="#1f77b4")
+    nx.draw_networkx_labels(G1, pos1, ax=ax1, font_size=10, font_weight="bold")
+    ax1.set_title(file1)
+    ax1.axis("off")
 
-    e1_set = set(tuple(sorted(e)) for e in edges1)
-    e2_set = set(tuple(sorted(e)) for e in edges2)
+    nx.draw_networkx_nodes(G2, pos2, ax=ax2, node_size=700, node_color="#ffd6d6")
+    nx.draw_networkx_edges(G2, pos2, ax=ax2, width=2.0, edge_color="#d62728")
+    nx.draw_networkx_labels(G2, pos2, ax=ax2, font_size=10, font_weight="bold")
+    ax2.set_title(file2)
+    ax2.axis("off")
 
-    only1 = [(u, v) for u, v in edges1 if tuple(sorted((u, v))) not in e2_set]
-    only2 = [(u, v) for u, v in edges2 if tuple(sorted((u, v))) not in e1_set]
-    both = [(u, v) for u, v in edges1 if tuple(sorted((u, v))) in e2_set]
-
-    if only1:
-        nx.draw_networkx_edges(G, pos, edgelist=only1, width=2.0, edge_color="#1f77b4")
-    if only2:
-        nx.draw_networkx_edges(G, pos, edgelist=only2, width=2.0, edge_color="#d62728")
-    if both:
-        nx.draw_networkx_edges(G, pos, edgelist=both, width=2.8, edge_color="#6a0dad")
-
-    plt.title(f"{file1} (синий) | {file2} (красный) | общие (фиолетовый)")
-    plt.axis("off")
+    fig.suptitle(f"{file1} (синий) | {file2} (красный)")
     plt.tight_layout()
     plt.show()
 
