@@ -6,8 +6,7 @@ import matplotlib.pyplot as plt
 
 
 def load_edges(filepath):
-    edges = []
-    seen = set()
+    counts = {}
 
     line_pattern = re.compile(r'^\s*([^\|\s]+)\s*\|\s*(.*)$')
     token_pattern = re.compile(r'[^\s\|,;:\[\]\(\)]+')
@@ -41,12 +40,8 @@ def load_edges(filepath):
                     if not nb or nb == vertex:
                         continue
 
-                    a, b = vertex, nb
-                    key = tuple(sorted((a, b)))
-                    if key in seen:
-                        continue
-                    seen.add(key)
-                    edges.append((a, b))
+                    key = (vertex, nb)
+                    counts[key] = counts.get(key, 0) + 1
 
     except FileNotFoundError:
         print(f"Файл не найден: {filepath}", file=sys.stderr)
@@ -55,7 +50,41 @@ def load_edges(filepath):
         print(f"Ошибка при чтении {filepath}: {e}", file=sys.stderr)
         sys.exit(1)
 
-    return edges
+    merged = {}
+    for (a, b), c in counts.items():
+        key = tuple(sorted((a, b)))
+        merged[key] = merged.get(key, 0) + c
+
+    return [(a, b, (c + 1) // 2) for (a, b), c in merged.items()]
+
+
+def draw_graph(ax, edges, node_color, edge_color, title):
+    G = nx.Graph()
+    G.add_edges_from((u, v) for u, v, _ in edges)
+
+    ax.set_title(title)
+    ax.axis("off")
+
+    if G.number_of_nodes() == 0:
+        return
+
+    pos = nx.spring_layout(G, seed=123)
+
+    single = [(u, v) for u, v, c in edges if c == 1]
+    multi = [(u, v) for u, v, c in edges if c > 1]
+    edge_labels = {(u, v): str(c) for u, v, c in edges if c > 1}
+
+    nx.draw_networkx_nodes(G, pos, ax=ax, node_size=700, node_color=node_color)
+    nx.draw_networkx_edges(G, pos, ax=ax, edgelist=single, width=2.0, edge_color=edge_color)
+    if multi:
+        nx.draw_networkx_edges(G, pos, ax=ax, edgelist=multi, width=3.5, edge_color=edge_color)
+    nx.draw_networkx_labels(G, pos, ax=ax, font_size=10, font_weight="bold")
+    if edge_labels:
+        nx.draw_networkx_edge_labels(
+            G, pos, ax=ax, edge_labels=edge_labels, font_size=10,
+            font_color=edge_color, font_weight="bold",
+            bbox=dict(boxstyle="round,pad=0.15", fc="white", ec=edge_color, alpha=0.85),
+        )
 
 
 def main():
@@ -69,31 +98,14 @@ def main():
     edges1 = load_edges(file1)
     edges2 = load_edges(file2)
 
-    G1 = nx.Graph()
-    G1.add_edges_from(edges1)
-    G2 = nx.Graph()
-    G2.add_edges_from(edges2)
-
-    if G1.number_of_nodes() == 0 and G2.number_of_nodes() == 0:
+    if not edges1 and not edges2:
         print("Оба графа пустые или нет подходящих строк", file=sys.stderr)
         sys.exit(1)
 
-    pos1 = nx.spring_layout(G1, seed=123)
-    pos2 = nx.spring_layout(G2, seed=123)
-
     fig, (ax1, ax2) = plt.subplots(1, 2, figsize=(16, 8))
 
-    nx.draw_networkx_nodes(G1, pos1, ax=ax1, node_size=700, node_color="#d6eaff")
-    nx.draw_networkx_edges(G1, pos1, ax=ax1, width=2.0, edge_color="#1f77b4")
-    nx.draw_networkx_labels(G1, pos1, ax=ax1, font_size=10, font_weight="bold")
-    ax1.set_title(file1)
-    ax1.axis("off")
-
-    nx.draw_networkx_nodes(G2, pos2, ax=ax2, node_size=700, node_color="#ffd6d6")
-    nx.draw_networkx_edges(G2, pos2, ax=ax2, width=2.0, edge_color="#d62728")
-    nx.draw_networkx_labels(G2, pos2, ax=ax2, font_size=10, font_weight="bold")
-    ax2.set_title(file2)
-    ax2.axis("off")
+    draw_graph(ax1, edges1, "#d6eaff", "#1f77b4", file1)
+    draw_graph(ax2, edges2, "#ffd6d6", "#d62728", file2)
 
     fig.suptitle(f"{file1} (синий) | {file2} (красный)")
     plt.tight_layout()
