@@ -260,16 +260,19 @@ public:
 };
 
 
-#define streams 7
+#define streams 10
 int main(){
     std::fstream file1("gui/gui1",std::ios::out);
     std::fstream file2("gui/gui2",std::ios::out);
-    int n = 10;
-    float probability_correct = 0.9;
+    int n = 100;
+    float probability_correct = 0.90;
     int launch_counts = (n*n / 2) * log(1.0 / (1.0 - probability_correct));
-    cout<<"For result with probability >= "<< probability_correct<<" need "<< launch_counts<<" launchs)\n";
-
-    Graph y(n,0.15);
+    cout<<"For result with probability >= "<< probability_correct<<" need "
+    << launch_counts<<" launchs in "<<(launch_counts / streams)+1<<" pulls \n";
+    cout<<"press enter for start or Ctrl+C for interapt ";
+    bool a;
+    std::cin>>a;
+    Graph y(n,0.5);
     y.printMatrix();
     
    
@@ -299,7 +302,7 @@ int main(){
                 if (f.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready)
                 ++done;
             }
-            cout<<"Готово "<<done<<" из "<<streams<<"\n";
+            //cout<<"Готово "<<done<<" из "<<streams<<"\n";
             if (done == futures.size()) { break; }
 
         }
@@ -316,11 +319,12 @@ int main(){
         }
         if(results.empty()){cout<<"empty res\n";}
         min_result_before = *(std::min_element(results.begin(),results.end()));
+        int max_el = *(std::max_element(results.begin(),results.end()));
         for (int k = 0; k < streams; k++){
             delete copies[k];
         }
 
-        cout<<"Пул "<<pool<<" завершил работу ["<<min_result_before<<"] \n";
+        cout<<"Пул "<<pool<<" завершил работу ["<<min_result_before<<' '<<max_el<<"] \n";
     }
     cout<<"Результат "<<min_result_before<<'\n';
 
