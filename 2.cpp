@@ -1,4 +1,5 @@
-#include <thread>
+#include <math.h>
+#include <future>
 #include <iostream>
 #include <vector>
 #include <memory>
@@ -56,6 +57,9 @@ class Graph{
     
 public:
     Graph(){};
+    ~Graph(){
+       // cout<<"call terminate\n";
+    };
     Graph(int start_size) : matrix(start_size){}
     Graph(int start_size,float p) : matrix(start_size){generate(p);}
     
@@ -142,8 +146,27 @@ public:
                 }),
             matrix[u].end());
     }
-    void generate(float p){
+   
+    void make_min_graph(){
+        vector<int> vertexes;
+        for(auto i =0;i<matrix.size();i++){
+            vertexes.push_back(i);
+        }
+        vector<int> rand_vertexes;
+        for(int i = 0; i < matrix.size();i++){
+            std::uniform_int_distribution<> r(0, vertexes.size()-1);
+            int pos = r(gen);
+            rand_vertexes.push_back(vertexes[pos]);
+            vertexes.erase(vertexes.begin() + pos);
+        }
+        for(int i = 0; i < matrix.size()-1;i++){
+            add_edge(rand_vertexes[i],rand_vertexes[i+1]);
+        }
         
+    }
+   
+    void generate(float p){
+        make_min_graph();
 
     // 3. Задаем ПРАВИЛО ИГРЫ (распределение Бернулли). 
     
@@ -184,7 +207,7 @@ public:
             pull_random();
         }
         
-        return 0;
+        return get_edges_count();
     }
     
     Graph* copy(){
@@ -237,20 +260,80 @@ public:
 };
 
 
-
+#define streams 7
 int main(){
     std::fstream file1("gui/gui1",std::ios::out);
     std::fstream file2("gui/gui2",std::ios::out);
-    Graph y(10,0.15);
+    int n = 10;
+    float probability_correct = 0.9;
+    int launch_counts = (n*n / 2) * log(1.0 / (1.0 - probability_correct));
+    cout<<"For result with probability >= "<< probability_correct<<" need "<< launch_counts<<" launchs)\n";
+
+    Graph y(n,0.15);
+    y.printMatrix();
     
+   
+
+    static int min_result_before = y.get_edges_count();
+    for(int pool = 0; pool < (launch_counts / streams)+1; pool++){
+        
+        std::vector<std::future<int>> futures;
+        std::vector<Graph*> copies;
+        
+        // запускаем все потоки
+        for (int i = 0; i < streams; ++i){
+            Graph* g = y.copy();
+            copies.push_back(g);
+            futures.push_back(std::async(std::launch::async, &Graph::run_Karger,g));
+        }
+    
+    
+        bool ready[streams] = {false};
+        bool allready = true;
+        short i =0;
+    
+        while (1)
+        {   
+            int done = 0;
+            for (auto& f : futures){
+                if (f.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready)
+                ++done;
+            }
+            cout<<"Готово "<<done<<" из "<<streams<<"\n";
+            if (done == futures.size()) { break; }
+
+        }
+    
+
+    
+        std::vector<int> results;
+        results.push_back(min_result_before);
+        for (auto& f : futures){
+            results.push_back(f.get());
+        }
+        for (int r = 0; r < results.size(); r++){
+            if(results[r] == 0){cout<<r<<" in pool "<<pool<<'\n';}
+        }
+        if(results.empty()){cout<<"empty res\n";}
+        min_result_before = *(std::min_element(results.begin(),results.end()));
+        for (int k = 0; k < streams; k++){
+            delete copies[k];
+        }
+
+        cout<<"Пул "<<pool<<" завершил работу ["<<min_result_before<<"] \n";
+    }
+    cout<<"Результат "<<min_result_before<<'\n';
+
+
+
     //y.printMatrix(file1);
-    cout<<y.get_edges_count()<<'\n';
+    //cout<<y.get_edges_count()<<'\n';
     
-    y.run_Karger();
+    //y.run_Karger();
     
     
     //y.printMatrix(file2);
-    cout<<y.get_edges_count()<<' '<<y.get_count_vertex()<<'\n';
+    //cout<<y.get_edges_count()<<' '<<y.get_count_vertex()<<'\n';
     file1.close();
     file2.close();
              
