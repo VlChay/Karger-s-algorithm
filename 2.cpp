@@ -120,7 +120,7 @@ public:
         }
         if (u == v) return;
 
-        cout<<"\npull "<<u<<" and "<<v<<'\n';
+        //cout<<"\npull "<<u<<" and "<<v<<'\n';
         vector<int> merged;
         merged.reserve(matrix[v].size());
         for (int i : matrix[v]){
@@ -146,8 +146,8 @@ public:
         
 
     // 3. Задаем ПРАВИЛО ИГРЫ (распределение Бернулли). 
-    // Мы говорим: "Эй, бери случайные биты из генератора, но выдавай мне true только в 30% случаев".
-        std::bernoulli_distribution d(p); // 0.3 — это 30% вероятности
+    
+        std::bernoulli_distribution d(p); 
         for(int i = 0; i < matrix.size();i++){
             for (int  j = 0; j < matrix.size(); j++)
             {
@@ -243,13 +243,13 @@ int main(){
     std::fstream file2("gui/gui2",std::ios::out);
     Graph y(10,0.15);
     
-    y.printMatrix(file1);
+    //y.printMatrix(file1);
     cout<<y.get_edges_count()<<'\n';
     
     y.run_Karger();
     
     
-    y.printMatrix(file2);
+    //y.printMatrix(file2);
     cout<<y.get_edges_count()<<' '<<y.get_count_vertex()<<'\n';
     file1.close();
     file2.close();
