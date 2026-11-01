@@ -11,45 +11,16 @@
 #define LOG 0
 using std::cout,std::vector;
 
-    /*
-using Graph = std::vector<std::vector<int>>;
-#define Size 20
-void addEdge(Graph& graph,int u, int v, bool ort = false){
-    graph.at(u);
-    
-    graph[u].push_back(v);
-    if(!ort) graph[v].push_back(u);
+std::random_device rd; 
+std::mt19937 gen(rd()); 
+
+
+int get_rand(int min, int max){
+    static thread_local std::random_device rnd; 
+    static thread_local std::mt19937 safety_gen(rnd()); 
+    std::uniform_int_distribution<> dist(min, max);
+    return dist(safety_gen);
 }
-int addVertex(Graph& graph){
-
-    std::vector<int> temp;
-    graph.push_back(temp);
-    
-#if(LOG) 
-    cout<<"add vertex: "<<graph.size()<<'\n';
-#endif
-
-
-    return graph.size();
-}
-
-void printGraph(Graph& graph, int size = Size){
-    for(int i =0;i < size;i++){
-        cout<<i<<" --> ";
-        for(int j =0;j<graph[i].size();j++){
-            cout<<graph[i][j];
-        }
-        cout<<'\n';
-    }
-}
-    */
-
-static std::random_device rd; 
-    
-    // 2. Создаем САМ ГЕНЕРАТОР (называем его gen). Он просто крутит "барабан" 
-    // и выдает бесконечный поток случайных нулей и единиц на бешеной скорости.
-static std::mt19937 gen(rd()); 
-    
 class Graph{
     
     vector<vector<int>> matrix;
@@ -185,16 +156,17 @@ public:
 
     int pull_random(){
         if (get_count_vertex() <= 2) return 1;
-        std::uniform_int_distribution<> r(0, matrix.size()-1);
+        //std::uniform_int_distribution<> r(0, matrix.size()-1);
+        int size = matrix.size()-1;
         int u,v;
         while (1)
         {
-            u = r(gen);
+            u = get_rand(0,size);
             if(blocked_vertexes.find(u) == blocked_vertexes.end()) break;
         }
         while (1)
         {
-            v = r(gen);
+            v = get_rand(0,size);
             if(blocked_vertexes.find(v) == blocked_vertexes.end() && u != v) break;
         }
         pull(u,v);    
