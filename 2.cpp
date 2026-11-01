@@ -7,6 +7,8 @@
 #include <fstream>
 #include <random>
 #include <algorithm>
+#include <string>
+#include <sstream>
 
 #define LOG 0
 using std::cout,std::vector;
@@ -28,13 +30,46 @@ class Graph{
     
 public:
     Graph(){};
+    Graph(std::fstream& file){
+        std::vector<std::pair<int, int>> edges;
+        int max_vertex = -1;
+        std::string line;
+
+        while (std::getline(file, line)){
+            size_t sep = line.find('|');
+            if (sep == std::string::npos) continue;
+
+            std::istringstream left(line.substr(0, sep));
+            int u;
+            if (!(left >> u)) continue;
+            max_vertex = std::max(max_vertex, u);
+
+            std::istringstream right(line.substr(sep + 1));
+            int v;
+            while (right >> v){
+                max_vertex = std::max(max_vertex, v);
+                edges.push_back({u, v});
+            }
+        }
+
+        for (int i = 0; i <= max_vertex; i++){
+            add_vertex();
+        }
+        for (auto& [u, v] : edges){
+            if (std::find(matrix[u].begin(), matrix[u].end(), v) == matrix[u].end()){
+                add_edge(u, v);
+            }
+        }
+    }
     ~Graph(){
        // cout<<"call terminate\n";
     };
     Graph(int start_size) : matrix(start_size){}
     Graph(int start_size,float p) : matrix(start_size){generate(p);}
     
-    int rnd(int max = 0){
+   
+
+    int rnd(int max = 0){ // USELESS
         if (max == 0){max = matrix.size();}
         return (rand()%(max+1));
     } 
@@ -190,23 +225,23 @@ public:
 
     }
     void printMatrix(std::fstream& file){
-        cout<<"\n = = = MATRIX = = = \n";
+        //cout<<"\n = = = MATRIX = = = \n";
         for(int i =0;i<matrix.size();i++){
             if(blocked_vertexes.find(i) != blocked_vertexes.end()){
             continue;
             }
             file<<i<<" | ";
-            cout<<i<<" | ";
+            //cout<<i<<" | ";
             for(int j = 0;j<matrix[i].size();j++){
                 
-                    cout<<matrix[i][j]<<" ";
+                   // cout<<matrix[i][j]<<" ";
                     file<<matrix[i][j]<<" ";
                 
             }
-            cout<<"\n";
+            //cout<<"\n";
             file<<"\n";
         }
-        cout<<"\n = = = END = = = \n";
+        //cout<<"\n = = = END = = = \n";
     }
     void printMatrix(){
         cout<<"\n = = = MATRIX = = = \n";
@@ -236,6 +271,7 @@ public:
 int main(){
     std::fstream file1("gui/gui1",std::ios::out);
     std::fstream file2("gui/gui2",std::ios::out);
+    std::fstream inGraph("in",std::ios::in);
     int n = 100;
     float probability_correct = 0.90;
     int launch_counts = (n*n / 2) * log(1.0 / (1.0 - probability_correct));
@@ -243,9 +279,12 @@ int main(){
     << launch_counts<<" launchs in "<<(launch_counts / streams)+1<<" pulls \n";
     cout<<"press enter for start or Ctrl+C for interapt ";
     bool a;
-    std::cin>>a;
-    Graph y(n,0.5);
+    std::cin.get();
+    //Graph y(n,0.5);
+    Graph y(inGraph);
     y.printMatrix();
+    //y.printMatrix(file1);
+    return 0;
     
    
 
