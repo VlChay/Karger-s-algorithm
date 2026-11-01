@@ -268,25 +268,49 @@ public:
 
 
 #define streams 10
-int main(){
+int main1(){
     std::fstream file1("gui/gui1",std::ios::out);
     std::fstream file2("gui/gui2",std::ios::out);
     std::fstream inGraph("in",std::ios::in);
+
+
     int n = 100;
     float probability_correct = 0.90;
     int launch_counts = (n*n / 2) * log(1.0 / (1.0 - probability_correct));
     cout<<"For result with probability >= "<< probability_correct<<" need "
     << launch_counts<<" launchs in "<<(launch_counts / streams)+1<<" pulls \n";
     cout<<"press enter for start or Ctrl+C for interapt ";
-    bool a;
     std::cin.get();
+    
     //Graph y(n,0.5);
+    
+    
     Graph y(inGraph);
     y.printMatrix();
     //y.printMatrix(file1);
-    return 0;
     
-   
+    std::vector<std::future<int>> futures;
+    std::vector<Graph*> copies;
+        
+        
+    for (int i = 0; i < streams; ++i){
+        Graph* g = y.copy();
+        copies.push_back(g);
+        futures.push_back(std::async(std::launch::async, &Graph::run_Karger,g));    
+    }
+
+    int done = 0;
+    while (done < launch_counts)
+    {
+        for (auto& f : futures){
+            if (f.wait_for(std::chrono::milliseconds(0)) == std::future_status::ready)
+            ++done;
+
+        }   
+    }
+    
+
+
 
     static int min_result_before = y.get_edges_count();
     for(int pool = 0; pool < (launch_counts / streams)+1; pool++){
@@ -341,16 +365,53 @@ int main(){
 
 
 
-    //y.printMatrix(file1);
-    //cout<<y.get_edges_count()<<'\n';
     
-    //y.run_Karger();
-    
-    
-    //y.printMatrix(file2);
-    //cout<<y.get_edges_count()<<' '<<y.get_count_vertex()<<'\n';
     file1.close();
     file2.close();
              
     return 0;
+}
+
+
+int main() {
+    std::fstream inGraph("in",std::ios::in);
+    int n = 100;
+    float p = 0.5;
+    float probability_correct = 0.90;
+    int total = (n*n/2) * std::log(1.0 / (1.0 - probability_correct));
+    
+    
+    cout<<"For result with probability >= "<< probability_correct<<" need "
+    << total<<" launchs in "<<(total / streams)+1<<" pulls \n";
+    cout<<"press enter for start or Ctrl+C for interapt ";
+    std::cin.get();
+    Graph base(inGraph);
+
+    std::atomic<int> best{base.get_edges_count()};
+    std::atomic<int> next_task{0};
+    const int nthreads = std::max(1u, std::thread::hardware_concurrency());
+    cout<<"\ncount threads: "<<nthreads<<'\n';
+    auto worker = [&]() {
+        //свой генератор на поток — нет гонок
+        //thread_local std::mt19937 rng(std::random_device{}());
+        while (true) {
+            int t = next_task.fetch_add(1, std::memory_order_relaxed);
+            
+            if (t >= total) break;
+
+            Graph g = base;                   // копия (копия-конструктор)
+            int cut = g.run_Karger();
+
+            int cur = best.load(std::memory_order_relaxed);
+            while (cut < cur &&
+                   !best.compare_exchange_weak(cur, cut, std::memory_order_relaxed)) {}
+        }
+    };
+
+    std::vector<std::thread> threads;
+    for (int i = 0; i < nthreads; ++i) threads.emplace_back(worker);
+    for (auto& th : threads) th.join();
+
+    std::cout << "Best: " << best.load()
+              << " (cut = " << best.load()/2 << ")\n";  // см. п.5
 }
