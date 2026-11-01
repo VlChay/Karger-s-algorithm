@@ -9,6 +9,10 @@
 #include <algorithm>
 #include <string>
 #include <sstream>
+#include <atomic>
+#include <chrono>
+#include <thread>
+#include <iomanip>
 
 #define LOG 0
 using std::cout,std::vector;
@@ -85,7 +89,7 @@ public:
                 count+=matrix[i].size();
             }
         }
-        return count;
+        return count / 2;
         
     }
     
@@ -224,6 +228,7 @@ public:
         return tmp;
 
     }
+   
     void printMatrix(std::fstream& file){
         //cout<<"\n = = = MATRIX = = = \n";
         for(int i =0;i<matrix.size();i++){
@@ -243,6 +248,7 @@ public:
         }
         //cout<<"\n = = = END = = = \n";
     }
+   
     void printMatrix(){
         cout<<"\n = = = MATRIX = = = \n";
         for(int i =0;i<matrix.size();i++){
@@ -268,7 +274,7 @@ public:
 
 
 #define streams 10
-int main1(){
+int main1(){ // pulls model
     std::fstream file1("gui/gui1",std::ios::out);
     std::fstream file2("gui/gui2",std::ios::out);
     std::fstream inGraph("in",std::ios::in);
@@ -373,7 +379,8 @@ int main1(){
 }
 
 
-int main() {
+int main2() { //stream model
+
     std::fstream inGraph("in",std::ios::in);
     int n = 100;
     float p = 0.5;
@@ -414,4 +421,78 @@ int main() {
 
     std::cout << "Best: " << best.load()
               << " (cut = " << best.load()/2 << ")\n";  // см. п.5
+}
+
+
+
+int main() {
+    std::fstream inGraph("in",std::ios::in);
+    int n = 100;
+    float p = 0.5;
+    float probability_correct = 0.90;
+    int total = (n*n / 2) * std::log(1.0 / (1.0 - probability_correct));
+    cout<<"For result with probability >= "<< probability_correct<<" need "
+    << total<<" launchs in "<<(total / streams)+1<<" pulls \n";
+    cout<<"press enter for start or Ctrl+C for interapt ";
+    std::cin.get();
+    Graph base(inGraph);
+
+    std::atomic<int> best{base.get_edges_count()};
+    std::atomic<int> next_task{0};
+    std::atomic<int> done{0};                    // <-- счётчик выполненных
+
+    const int nthreads = std::max(1u, std::thread::hardware_concurrency());
+    cout<<"load therads: "<<nthreads<<'\n';
+    auto worker = [&]() {
+        //thread_local std::mt19937 rng(std::random_device{}());
+        while (true) {
+            int t = next_task.fetch_add(1, std::memory_order_relaxed);
+            if (t >= total) break;
+
+            Graph g = base;
+            int cut = g.run_Karger();
+
+            int cur = best.load(std::memory_order_relaxed);
+            while (cut < cur &&
+                   !best.compare_exchange_weak(cur, cut, std::memory_order_relaxed)) {}
+
+            done.fetch_add(1, std::memory_order_relaxed);   // <-- +1 задача
+        }
+    };
+
+    std::vector<std::thread> threads;
+    for (int i = 0; i < nthreads; ++i) threads.emplace_back(worker);
+
+    // --- Печать прогресса из main, пока потоки работают ---
+    auto t_start = std::chrono::steady_clock::now();
+    int last_done = -1;
+    while (done.load() < total) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+        int d = done.load();
+        if (d == last_done) continue;              // ничего не изменилось — не спамим
+        last_done = d;
+
+        auto now = std::chrono::steady_clock::now();
+        double elapsed = std::chrono::duration<double>(now - t_start).count();
+        double rate = d / elapsed;                  // задач/сек
+        double eta  = rate > 0 ? (total - d) / rate : 0;
+
+        std::cout << "\r" << d << "/" << total
+                  << "  (" << std::fixed << std::setprecision(1)
+                  << (100.0 * d / total) << "%)"
+                  << "  rate=" << std::setprecision(0) << rate << "/s"
+                  << "  ETA="  << std::setprecision(1) << eta << "s"
+                  << "  best=" << best.load()
+                  << "  cuts=" << best.load()/2
+                  << std::flush;
+    }
+    std::cout << "\n";
+
+    for (auto& th : threads) th.join();
+
+    std::cout << "Итого: " << total << " прогонов, "
+              << "лучший разрез = " << best.load() << "\n";
+              
+    return 0;
 }
