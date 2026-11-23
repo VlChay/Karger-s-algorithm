@@ -274,6 +274,39 @@ public:
 };
 
 
+struct DSU
+{
+    vector<int> DSU_size , parrent;
+    DSU(int n) : DSU_size(n+1), parrent(n+1){
+        for(int i = 0;i < n;i++){
+            parrent[i] = i;
+        }
+    }
+
+    bool isConnected(int u, int v){
+        return (getParrent(u) == getParrent(v));
+    }
+
+    int getParrent(int u){
+        if (u == parrent[u]){
+            return u;
+        }
+        return parrent[u] = getParrent(parrent[u]);
+    }
+
+    void connect(int u,int v){
+        u = getParrent(u);  v = getParrent(v);
+        if(u == v) return;
+
+        if(DSU_size[u] < DSU_size[v])
+            std::swap(u,v);
+        
+        DSU_size[u] += DSU_size[v];
+        parrent[v] = parrent[u];
+
+    }
+};
+
 #define streams 10
 int main_pullsModel(){ // pulls model
     std::fstream file1("gui/gui1",std::ios::out);
