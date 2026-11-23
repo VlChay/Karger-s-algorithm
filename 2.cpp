@@ -275,7 +275,7 @@ public:
 
 
 #define streams 10
-int main1(){ // pulls model
+int main_pullsModel(){ // pulls model
     std::fstream file1("gui/gui1",std::ios::out);
     std::fstream file2("gui/gui2",std::ios::out);
     std::fstream inGraph("in",std::ios::in);
@@ -426,7 +426,7 @@ int main2() { //stream model
 
 
 
-int main() {
+int main_fastModel() {
     std::fstream inGraph("in",std::ios::in);
     int n = 100;
     float p = 0.5;
@@ -495,5 +495,27 @@ int main() {
     std::cout << "Итого: " << total << " прогонов, "
               << "лучший разрез = " << best.load() << "\n";
               
+    return 0;
+}
+
+int main(){
+
+
+    cout<<"Выберите схему запуска:\n\t1) pulls\n\t2) true-multithreading\n";
+    
+    int choice = 0;
+    std::cin>>choice;
+    switch (choice)
+    {
+    case 1:
+        main_pullsModel();
+        break;
+    
+    case 2:
+        main_fastModel();
+        break;
+    default:
+        break;
+    }
     return 0;
 }
