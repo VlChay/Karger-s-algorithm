@@ -13,6 +13,7 @@
 #include <chrono>
 #include <thread>
 #include <iomanip>
+#include <set>
 
 #define LOG 0
 using std::cout,std::vector;
@@ -22,17 +23,18 @@ std::mt19937 gen(rd());
 
 
 int get_rand(int min, int max){
+    if (min > max) std::swap(min, max);
     static thread_local std::random_device rnd; 
     static thread_local std::mt19937 safety_gen(rnd()); 
     std::uniform_int_distribution<> dist(min, max);
     return dist(safety_gen);
 }
 class Graph{
+    public:
     
     vector<vector<int>> matrix;
     std::unordered_set<size_t> blocked_vertexes;
     
-public:
     Graph(){};
     Graph(std::fstream& file){
         std::vector<std::pair<int, int>> edges;
@@ -222,6 +224,13 @@ public:
         return get_edges_count();
     }
     
+    bool is_connected(int u, int v){
+        for (int i =0; i < matrix[u].size();i++){
+            if(matrix[u][i] == v) return true;
+        }
+        return false;
+    }
+
     Graph* copy(){
         Graph* tmp = new Graph();
         tmp->matrix = matrix;
@@ -277,7 +286,14 @@ public:
 struct DSU
 {
     vector<int> DSU_size , parrent;
-    DSU(int n) : DSU_size(n+1), parrent(n+1){
+    Graph& base;
+    /*DSU(int n) : DSU_size(n+1), parrent(n+1){
+        for(int i = 0;i < n;i++){
+            parrent[i] = i;
+        }
+    }*/
+
+    DSU(int n, Graph& gbase) : DSU_size(n+1), parrent(n+1),base(gbase){
         for(int i = 0;i < n;i++){
             parrent[i] = i;
         }
@@ -304,6 +320,66 @@ struct DSU
         DSU_size[u] += DSU_size[v];
         parrent[v] = parrent[u];
 
+    }
+
+    bool process(){
+        int start_vertexes = base.get_count_vertex(),
+            curr_vertexes = 0;
+        vector<int> acceptabel_vertexes(parrent.size());
+        for(int i =0; i < parrent.size();i++){
+            acceptabel_vertexes[i] = i;
+        }
+
+
+
+        /*while (curr_vertexes < start_vertexes-2){
+            int size = acceptabel_vertexes.size();
+            if(size <= 2) break;
+            int u,v;
+            int iu = get_rand(0,size-1);
+            u = acceptabel_vertexes[iu];
+            int iv = 0;
+            while (1)
+            {
+                iv = get_rand(0,size-1);
+                v = acceptabel_vertexes[iv];
+                if(u != v) break;
+                
+            }
+            if (iu > iv) std::swap(iu, iv);
+            std::swap(acceptabel_vertexes.back(),acceptabel_vertexes[iu]);
+            acceptabel_vertexes.pop_back();
+            std::swap(acceptabel_vertexes.back(),acceptabel_vertexes[iv]);
+            acceptabel_vertexes.pop_back();
+            
+            connect(u,v);
+            curr_vertexes++;
+        }*/
+        int set_u = get_rand(0,parrent.size() - 1);
+        int u = get_rand(0, parrent.size()-1);
+        for(int i = 0; i < set_u;i++){
+            int con = get_rand(0,parrent.size()-1);
+            connect(u,con);
+            std::swap(acceptabel_vertexes.back(),acceptabel_vertexes.f);
+            acceptabel_vertexes.pop_back();
+        }
+
+        std::set<int> s(parrent.begin(),parrent.end());
+        if(s.size() < 1) return false;
+        
+        int root = parrent[0];
+        int cut = 0;
+        for(int i =0; i < parrent.size();i++){
+            if(parrent[i] == root){
+                for(int j = 0; j < base.matrix[i].size();j++){
+                    if(getParrent(base.matrix[i][j])!= root){cut++;}
+                }
+            }
+        }
+
+        cout<<"\ncut: "<<cut<<"\n sets "<<s.size()<<'\n';
+        return true;
+        
     }
 };
 
@@ -531,10 +607,94 @@ int main_fastModel() {
     return 0;
 }
 
+
+int main_fastModel_withDSU() {
+    std::fstream inGraph("in",std::ios::in);
+    int n = 100;
+    float p = 0.5;
+    float probability_correct = 0.90;
+    int total = (n*n / 2) * std::log(1.0 / (1.0 - probability_correct));
+    cout<<"For result with probability >= "<< probability_correct<<" need "
+    << total<<" launchs in "<<(total / streams)+1<<" pulls \n";
+    cout<<"press enter for start or Ctrl+C for interapt ";
+    std::cin.get();
+    Graph base(inGraph);
+
+    DSU dsu(base.get_count_vertex(),base);
+
+    std::atomic<int> best{base.get_edges_count()};
+    std::atomic<int> next_task{0};
+    std::atomic<int> done{0};                    // <-- счётчик выполненных
+
+    const int nthreads = std::max(1u, std::thread::hardware_concurrency());
+    cout<<"load therads: "<<nthreads<<'\n';
+    auto worker = [&]() {
+        //thread_local std::mt19937 rng(std::random_device{}());
+        while (true) {
+            int t = next_task.fetch_add(1, std::memory_order_relaxed);
+            if (t >= total) break;
+
+            Graph g = base;
+            int cut = g.run_Karger();
+
+            int cur = best.load(std::memory_order_relaxed);
+            while (cut < cur &&
+                   !best.compare_exchange_weak(cur, cut, std::memory_order_relaxed)) {}
+
+            done.fetch_add(1, std::memory_order_relaxed);   // <-- +1 задача
+        }
+    };
+
+    std::vector<std::thread> threads;
+    for (int i = 0; i < nthreads; ++i) threads.emplace_back(worker);
+
+    // --- Печать прогресса из main, пока потоки работают ---
+    auto t_start = std::chrono::steady_clock::now();
+    int last_done = -1;
+    while (done.load() < total) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+        int d = done.load();
+        if (d == last_done) continue;              // ничего не изменилось — не спамим
+        last_done = d;
+
+        auto now = std::chrono::steady_clock::now();
+        double elapsed = std::chrono::duration<double>(now - t_start).count();
+        double rate = d / elapsed;                  // задач/сек
+        double eta  = rate > 0 ? (total - d) / rate : 0;
+
+        std::cout << "\r" << d << "/" << total
+                  << "  (" << std::fixed << std::setprecision(1)
+                  << (100.0 * d / total) << "%)"
+                  << "  rate=" << std::setprecision(0) << rate << "/s"
+                  << "  ETA="  << std::setprecision(1) << eta << "s"
+                  << "  best=" << best.load()                  
+                  << std::flush;
+    }
+    std::cout << "\n";
+
+    for (auto& th : threads) th.join();
+
+    std::cout << "Итого: " << total << " прогонов, "
+              << "лучший разрез = " << best.load() << "\n";
+              
+    return 0;
+}
+
+int test(){
+    std::fstream inGraph("in",std::ios::in);
+     Graph base(inGraph);
+
+    DSU dsu(base.get_count_vertex(),base);
+    cout<<dsu.process()<<'\n';
+    return 0;
+}
+
+
 int main(){
 
 
-    cout<<"Выберите схему запуска:\n\t1) pulls\n\t2) true-multithreading\n";
+    cout<<"Выберите схему запуска:\n\t1) pulls\n\t2) true-multithreading\n\t3) DSU\n\t4)test";
     
     int choice = 0;
     std::cin>>choice;
@@ -546,6 +706,12 @@ int main(){
     
     case 2:
         main_fastModel();
+        break;
+    case 3:
+        main_fastModel_withDSU();
+        break;
+    case 4:
+        test();
         break;
     default:
         break;
