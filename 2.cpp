@@ -203,9 +203,10 @@ public:
             u = get_rand(0,size);
             if(blocked_vertexes.find(u) == blocked_vertexes.end()) break;
         }
+        int size_u = matrix[u].size()-1;
         while (1)
         {
-            v = get_rand(0,size);
+            v = matrix[u][get_rand(0,size_u)];
             if(blocked_vertexes.find(v) == blocked_vertexes.end() && u != v) break;
         }
         pull(u,v);    
