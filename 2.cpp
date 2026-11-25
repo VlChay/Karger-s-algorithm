@@ -640,7 +640,6 @@ int main_fastModel() {
                   << "  rate=" << std::setprecision(0) << rate << "/s"
                   << "  ETA="  << std::setprecision(1) << eta << "s"
                   << "  best=" << best.load()
-                  << "  cuts=" << best.load()/2
                   << std::flush;
     }
     std::cout << "\n";
