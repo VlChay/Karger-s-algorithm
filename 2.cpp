@@ -287,11 +287,6 @@ struct DSU
 {
     vector<int> DSU_size , parrent;
     Graph& base;
-    /*DSU(int n) : DSU_size(n+1), parrent(n+1){
-        for(int i = 0;i < n;i++){
-            parrent[i] = i;
-        }
-    }*/
 
     DSU(int n, Graph& gbase) : DSU_size(n+1), parrent(n+1),base(gbase){
         for(int i = 0;i < n;i++){
@@ -322,68 +317,119 @@ struct DSU
 
     }
 
-    bool process(){
+   /* int process(){
         int start_vertexes = base.get_count_vertex(),
             curr_vertexes = 0;
-        vector<int> acceptabel_vertexes(parrent.size());
-        for(int i =0; i < parrent.size();i++){
+        vector<int> acceptabel_vertexes(parrent.size()-1);
+        for(int i =0; i < acceptabel_vertexes.size();i++){
             acceptabel_vertexes[i] = i;
         }
 
+        int set_u = get_rand(0,acceptabel_vertexes.size() - 2);
+        
+        int u = acceptabel_vertexes.at(get_rand(0, acceptabel_vertexes.size()-1));
+        std::swap(acceptabel_vertexes.back(),*std::find(acceptabel_vertexes.begin(),acceptabel_vertexes.end(),u));
+        acceptabel_vertexes.pop_back();
+        
+        for(int i = 0; i < set_u - 1;i++){
+            int con = acceptabel_vertexes.at(get_rand(0,acceptabel_vertexes.size()-1));
 
 
-        /*while (curr_vertexes < start_vertexes-2){
-            int size = acceptabel_vertexes.size();
-            if(size <= 2) break;
-            int u,v;
-            int iu = get_rand(0,size-1);
-            u = acceptabel_vertexes[iu];
-            int iv = 0;
-            while (1)
-            {
-                iv = get_rand(0,size-1);
-                v = acceptabel_vertexes[iv];
-                if(u != v) break;
-                
-            }
-            if (iu > iv) std::swap(iu, iv);
-            std::swap(acceptabel_vertexes.back(),acceptabel_vertexes[iu]);
-            acceptabel_vertexes.pop_back();
-            std::swap(acceptabel_vertexes.back(),acceptabel_vertexes[iv]);
-            acceptabel_vertexes.pop_back();
-            
-            connect(u,v);
-            curr_vertexes++;
-        }*/
-        int set_u = get_rand(0,parrent.size() - 1);
-        int u = get_rand(0, parrent.size()-1);
-        for(int i = 0; i < set_u;i++){
-            int con = get_rand(0,parrent.size()-1);
             connect(u,con);
-            std::swap(acceptabel_vertexes.back(),acceptabel_vertexes.f);
+            std::swap(acceptabel_vertexes.back(),*std::find(acceptabel_vertexes.begin(),acceptabel_vertexes.end(),con));
             acceptabel_vertexes.pop_back();
         }
 
-        std::set<int> s(parrent.begin(),parrent.end());
-        if(s.size() < 1) return false;
+        int v = acceptabel_vertexes.at(get_rand(0, acceptabel_vertexes.size()-1)),
+            size_v = acceptabel_vertexes.size();
+
+        
+        std::swap(acceptabel_vertexes.back(),*std::find(acceptabel_vertexes.begin(),acceptabel_vertexes.end(),v));
+        acceptabel_vertexes.pop_back();
+
+        for(int i = 0; i < size_v - 1; i++){
+            
+            connect(v,acceptabel_vertexes.at(i));
+        }
+
+        std::set<int> s(parrent.begin(),parrent.end()-1);
+        //cout<<"\n\tsets: "<<s.size()<<'\n';
+        
+        /*
+        cout<<"\nset: ";
+        for (const auto& i : s) {
+        std::cout << i << ' ';
+        }
+        cout<<"\n";
+    
+
+        if(s.size() != 2) return parrent.size();
         
         int root = parrent[0];
         int cut = 0;
-        for(int i =0; i < parrent.size();i++){
-            if(parrent[i] == root){
+        for(int i =0; i < parrent.size() - 1;i++){
+            if(getParrent(i) == root){
                 for(int j = 0; j < base.matrix[i].size();j++){
                     if(getParrent(base.matrix[i][j])!= root){cut++;}
                 }
             }
         }
 
-        cout<<"\ncut: "<<cut<<"\n sets "<<s.size()<<'\n';
-        return true;
+        if(cut == 0){
+            cout<<"\nsets: ";
+            for (const auto& i : s) {
+            std::cout << i << ' ';
+            }
+            cout<<"\nparrents: \n";
+            for(int i = 0;i < parrent.size()-1;i++){
+                cout<<parrent[i]<<"\n";
+            }
+        }
+
+        //cout<<"\ncut: "<<cut<<"\n";
+        return cut;
+    }
+    */
+
+    int process(){
+        int sq = base.matrix.size();
+        while (sq > 2)
+        {
+            int u = get_rand(0, base.matrix.size()-1);
+            int v = get_rand(0, base.matrix.size()-1);
+            //std::set<int> q(parrent.begin(),parrent.end()-1);
+            //cout<<"\n\tsets: "<<q.size()<<' '<<u<<' '<<v <<'\n';
+            //if(q.size()<=2){break;}
+            if(u == v or getParrent(u) == getParrent(v)) continue;
+            if(base.is_connected(u,v)){ connect(u,v); sq--;}
+
+        }
         
+
+        //std::set<int> q(parrent.begin(),parrent.end()-1);
+        /*cout<<"\n\tsets: "<<q.size()<<'\n';
+        
+        cout<<"\nparrents: \n";
+            for(int i = 0;i < parrent.size()-1;i++){
+                cout<<i<<' '<<parrent[i]<<"\n";
+            }*/
+        int root = getParrent(0);
+        int cut = 0;
+        for(int i =0; i < parrent.size() - 1;i++){
+            if(getParrent(i) == root){
+                for(int j = 0; j < base.matrix[i].size();j++){
+                    if(getParrent(base.matrix[i][j]) != root){cut++;}
+                }
+            }
+        }
+
+        return cut;
     }
 };
 
 #define streams 10
+float PROBABILITY_CORRECT = 0.9;
+
 int main_pullsModel(){ // pulls model
     std::fstream file1("gui/gui1",std::ios::out);
     std::fstream file2("gui/gui2",std::ios::out);
@@ -391,7 +437,7 @@ int main_pullsModel(){ // pulls model
 
 
     int n = 100;
-    float probability_correct = 0.90;
+    float probability_correct = PROBABILITY_CORRECT;
     int launch_counts = (n*n / 2) * log(1.0 / (1.0 - probability_correct));
     cout<<"For result with probability >= "<< probability_correct<<" need "
     << launch_counts<<" launchs in "<<(launch_counts / streams)+1<<" pulls \n";
@@ -536,10 +582,10 @@ int main2() { //stream model
 
 
 int main_fastModel() {
-    std::fstream inGraph("in",std::ios::in);
+    std::fstream inGraph("tmp_graph",std::ios::in);
     int n = 100;
     float p = 0.5;
-    float probability_correct = 0.90;
+    float probability_correct = PROBABILITY_CORRECT;
     int total = (n*n / 2) * std::log(1.0 / (1.0 - probability_correct));
     cout<<"For result with probability >= "<< probability_correct<<" need "
     << total<<" launchs in "<<(total / streams)+1<<" pulls \n";
@@ -609,10 +655,10 @@ int main_fastModel() {
 
 
 int main_fastModel_withDSU() {
-    std::fstream inGraph("in",std::ios::in);
+    std::fstream inGraph("tmp_graph",std::ios::in);
     int n = 100;
     float p = 0.5;
-    float probability_correct = 0.90;
+    float probability_correct = PROBABILITY_CORRECT;
     int total = (n*n / 2) * std::log(1.0 / (1.0 - probability_correct));
     cout<<"For result with probability >= "<< probability_correct<<" need "
     << total<<" launchs in "<<(total / streams)+1<<" pulls \n";
@@ -635,7 +681,8 @@ int main_fastModel_withDSU() {
             if (t >= total) break;
 
             Graph g = base;
-            int cut = g.run_Karger();
+            DSU dsu(base.get_count_vertex(),base);
+            int cut = dsu.process();
 
             int cur = best.load(std::memory_order_relaxed);
             while (cut < cur &&
@@ -690,14 +737,45 @@ int test(){
     return 0;
 }
 
+int DSU_singleCore(){
+    int n = 100;
+    float p = 0.5;
+    float probability_correct = PROBABILITY_CORRECT;
+    int total = (n*n / 2) * std::log(1.0 / (1.0 - probability_correct));
+    std::fstream inGraph("tmp_graph",std::ios::in);
+     Graph base(inGraph);
+    for(int i = 0; i < total;i++){
+        DSU dsu(base.get_count_vertex(),base);
+        dsu.process();
+    }
+    return 0;
+}
+
+int create_graph(int n, float p){
+    std::fstream file("tmp_graph",std::ios::out);
+    Graph graph(n,p);
+    graph.printMatrix(file);
+    return 0;
+}
 
 int main(){
 
 
-    cout<<"Выберите схему запуска:\n\t1) pulls\n\t2) true-multithreading\n\t3) DSU\n\t4)test";
     
-    int choice = 0;
-    std::cin>>choice;
+    int choice = -1;
+    while (1)
+    {   
+        cout<<"С текущеми параметрами:\n";
+        int n = 100;
+        float p = 0.5;
+        float probability_correct = PROBABILITY_CORRECT;
+        int total = (n*n / 2) * std::log(1.0 / (1.0 - probability_correct));
+        cout<<"For result with probability >= "<< probability_correct<<" need "
+        << total<<" launchs in "<<(total / streams)+1<<" pulls \n"; 
+        
+        cout<<"Выберите схему запуска:\n\t0)ВЫХОД\n\t1) pulls\n\t2) true-multithreading\n\t3) DSU\n\t4)test\n\t98)Создать граф\n\t99)Изменить параметры\n";
+        std::cin>>choice;
+        cout<<"\n- - -v- - - Выходные данные - - -v- - - \n";
     switch (choice)
     {
     case 1:
@@ -711,10 +789,30 @@ int main(){
         main_fastModel_withDSU();
         break;
     case 4:
+        //DSU_singleCore();
         test();
         break;
-    default:
+    case 98:{
+
+        int n_l = 0;
+        float p_l = 0.0;
+        cout<<"Введите кол-во вершин графа: \n";
+        std::cin>>n_l;
+        cout<<"Введите вероятность появления ребра: \n";
+        std::cin>>p_l;
+        create_graph(n_l,p_l);
+        break;}
+    case 99:
+        cout<<"Введите вероятность с которой хотите найти минимальный разрез в формате(0.ddd)\n";
+        std::cin>>PROBABILITY_CORRECT;
         break;
+    case 0:
+        return 0;
+    default:
+        cout<<"\nНеверный ввод\n";
+        break;
+    }
+        cout<<"\n- - -^- - - Конец выходных данных - - -^- - - \n";
     }
     return 0;
 }
