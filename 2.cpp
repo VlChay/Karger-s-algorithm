@@ -583,15 +583,15 @@ int main2() { //stream model
 
 int main_fastModel() {
     std::fstream inGraph("tmp_graph",std::ios::in);
-    int n = 100;
-    float p = 0.5;
+    Graph base(inGraph);
+    int n = base.get_count_vertex();
+    
     float probability_correct = PROBABILITY_CORRECT;
     int total = (n*n / 2) * std::log(1.0 / (1.0 - probability_correct));
     cout<<"For result with probability >= "<< probability_correct<<" need "
     << total<<" launchs in "<<(total / streams)+1<<" pulls \n";
     cout<<"press enter for start or Ctrl+C for interapt ";
     std::cin.get();
-    Graph base(inGraph);
 
     std::atomic<int> best{base.get_edges_count()};
     std::atomic<int> next_task{0};
@@ -655,15 +655,15 @@ int main_fastModel() {
 
 int main_fastModel_withDSU() {
     std::fstream inGraph("tmp_graph",std::ios::in);
-    int n = 100;
-    float p = 0.5;
+    Graph base(inGraph);
+    int n = base.get_count_vertex();
+    
     float probability_correct = PROBABILITY_CORRECT;
     int total = (n*n / 2) * std::log(1.0 / (1.0 - probability_correct));
     cout<<"For result with probability >= "<< probability_correct<<" need "
     << total<<" launchs in "<<(total / streams)+1<<" pulls \n";
     cout<<"press enter for start or Ctrl+C for interapt ";
     std::cin.get();
-    Graph base(inGraph);
 
     DSU dsu(base.get_count_vertex(),base);
 
@@ -764,15 +764,9 @@ int main(){
     int choice = -1;
     while (1)
     {   
-        cout<<"С текущеми параметрами:\n";
-        int n = 100;
-        float p = 0.5;
-        float probability_correct = PROBABILITY_CORRECT;
-        int total = (n*n / 2) * std::log(1.0 / (1.0 - probability_correct));
-        cout<<"For result with probability >= "<< probability_correct<<" need "
-        << total<<" launchs in "<<(total / streams)+1<<" pulls \n"; 
+        cout<<"Текущая вероятность "<<PROBABILITY_CORRECT<<'\n';
         
-        cout<<"Выберите схему запуска:\n\t0)ВЫХОД\n\t1) pulls\n\t2) true-multithreading\n\t3) DSU\n\t4)test\n\t98)Создать граф\n\t99)Изменить параметры\n";
+        cout<<"Выберите схему запуска:\n\t0) ВЫХОД\n\t1) pulls\n\t2) true-multithreading\n\t3) DSU\n\t4) test\n\t8) Создать граф\n\t9) Изменить параметры\n";
         std::cin>>choice;
         cout<<"\n- - -v- - - Выходные данные - - -v- - - \n";
     switch (choice)
@@ -791,7 +785,7 @@ int main(){
         //DSU_singleCore();
         test();
         break;
-    case 98:{
+    case 8:{
 
         int n_l = 0;
         float p_l = 0.0;
@@ -801,7 +795,7 @@ int main(){
         std::cin>>p_l;
         create_graph(n_l,p_l);
         break;}
-    case 99:
+    case 9:
         cout<<"Введите вероятность с которой хотите найти минимальный разрез в формате(0.ddd)\n";
         std::cin>>PROBABILITY_CORRECT;
         break;
