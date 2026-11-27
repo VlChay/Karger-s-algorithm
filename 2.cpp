@@ -14,13 +14,17 @@
 #include <thread>
 #include <iomanip>
 #include <set>
-
+#include <string>
 #define LOG 0
 using std::cout,std::vector;
 
 std::random_device rd; 
 std::mt19937 gen(rd()); 
 
+const char RED[] = "\033[1;31m";
+const char GREEN[] = "\033[32m";
+const char RESET[] = "\033[1;0m";
+const char YELLOW[] = "\033[1;33m";
 
 int get_rand(int min, int max){
     if (min > max) std::swap(min, max);
@@ -29,6 +33,7 @@ int get_rand(int min, int max){
     std::uniform_int_distribution<> dist(min, max);
     return dist(safety_gen);
 }
+
 class Graph{
     public:
     
@@ -282,7 +287,6 @@ class Graph{
 
 };
 
-
 struct DSU
 {
     vector<int> DSU_size , parrent;
@@ -429,25 +433,26 @@ struct DSU
 
 #define streams 10
 float PROBABILITY_CORRECT = 0.9;
+std::string PATH = "tmp_graph"; 
 
 int main_pullsModel(){ // pulls model
     std::fstream file1("gui/gui1",std::ios::out);
     std::fstream file2("gui/gui2",std::ios::out);
-    std::fstream inGraph("in",std::ios::in);
-
-
-    int n = 100;
+    std::fstream inGraph(PATH,std::ios::in);
+    
+    
+    Graph y(inGraph);
+    int n = y.get_count_vertex();
     float probability_correct = PROBABILITY_CORRECT;
     int launch_counts = (n*n / 2) * log(1.0 / (1.0 - probability_correct));
-    cout<<"For result with probability >= "<< probability_correct<<" need "
-    << launch_counts<<" launchs in "<<(launch_counts / streams)+1<<" pulls \n";
+    cout<<"Для результата с вероятностью >= "<< probability_correct<<" нужно "
+    << launch_counts<<" прогонов в "<<(launch_counts / streams)+1<<" запусках \n";
     cout<<"press enter for start or Ctrl+C for interapt ";
     std::cin.get();
     
     //Graph y(n,0.5);
     
     
-    Graph y(inGraph);
     y.printMatrix();
     //y.printMatrix(file1);
     
@@ -534,62 +539,15 @@ int main_pullsModel(){ // pulls model
     return 0;
 }
 
-
-int main2() { //stream model
-
-    std::fstream inGraph("in",std::ios::in);
-    int n = 100;
-    float p = 0.5;
-    float probability_correct = 0.90;
-    int total = (n*n/2) * std::log(1.0 / (1.0 - probability_correct));
-    
-    
-    cout<<"For result with probability >= "<< probability_correct<<" need "
-    << total<<" launchs in "<<(total / streams)+1<<" pulls \n";
-    cout<<"press enter for start or Ctrl+C for interapt ";
-    std::cin.get();
-    Graph base(inGraph);
-
-    std::atomic<int> best{base.get_edges_count()};
-    std::atomic<int> next_task{0};
-    const int nthreads = std::max(1u, std::thread::hardware_concurrency());
-    cout<<"\ncount threads: "<<nthreads<<'\n';
-    auto worker = [&]() {
-        //свой генератор на поток — нет гонок
-        //thread_local std::mt19937 rng(std::random_device{}());
-        while (true) {
-            int t = next_task.fetch_add(1, std::memory_order_relaxed);
-            
-            if (t >= total) break;
-
-            Graph g = base;                   // копия (копия-конструктор)
-            int cut = g.run_Karger();
-
-            int cur = best.load(std::memory_order_relaxed);
-            while (cut < cur &&
-                   !best.compare_exchange_weak(cur, cut, std::memory_order_relaxed)) {}
-        }
-    };
-
-    std::vector<std::thread> threads;
-    for (int i = 0; i < nthreads; ++i) threads.emplace_back(worker);
-    for (auto& th : threads) th.join();
-
-    std::cout << "Best: " << best.load()
-              << " (cut = " << best.load()/2 << ")\n";  // см. п.5
-}
-
-
-
 int main_fastModel() {
-    std::fstream inGraph("tmp_graph",std::ios::in);
+    std::fstream inGraph(PATH,std::ios::in);
     Graph base(inGraph);
     int n = base.get_count_vertex();
     
     float probability_correct = PROBABILITY_CORRECT;
     int total = (n*n / 2) * std::log(1.0 / (1.0 - probability_correct));
-    cout<<"For result with probability >= "<< probability_correct<<" need "
-    << total<<" launchs in "<<(total / streams)+1<<" pulls \n";
+    cout<<"Для результата с вероятностью >= "<< probability_correct<<" нужно "
+    << total<<" прогонов в "<<(total / streams)+1<<" запусках \n";
     cout<<"press enter for start or Ctrl+C for interapt ";
     std::cin.get();
 
@@ -639,7 +597,7 @@ int main_fastModel() {
                   << (100.0 * d / total) << "%)"
                   << "  rate=" << std::setprecision(0) << rate << "/s"
                   << "  ETA="  << std::setprecision(1) << eta << "s"
-                  << "  best=" << best.load()
+                  << "  best=" << best.load() << "\t\t\t"
                   << std::flush;
     }
     std::cout << "\n";
@@ -652,16 +610,15 @@ int main_fastModel() {
     return 0;
 }
 
-
 int main_fastModel_withDSU() {
-    std::fstream inGraph("tmp_graph",std::ios::in);
+    std::fstream inGraph(PATH,std::ios::in);
     Graph base(inGraph);
     int n = base.get_count_vertex();
     
     float probability_correct = PROBABILITY_CORRECT;
     int total = (n*n / 2) * std::log(1.0 / (1.0 - probability_correct));
-    cout<<"For result with probability >= "<< probability_correct<<" need "
-    << total<<" launchs in "<<(total / streams)+1<<" pulls \n";
+    cout<<"Для результата с вероятностью >= "<< probability_correct<<" нужно "
+    << total<<" прогонов в "<<(total / streams)+1<<" запусках \n";
     cout<<"press enter for start or Ctrl+C for interapt ";
     std::cin.get();
 
@@ -709,12 +666,12 @@ int main_fastModel_withDSU() {
         double rate = d / elapsed;                  // задач/сек
         double eta  = rate > 0 ? (total - d) / rate : 0;
 
-        std::cout << "\r" << d << "/" << total
+        std::cout <<YELLOW<< "\r" << d << "/" << total
                   << "  (" << std::fixed << std::setprecision(1)
                   << (100.0 * d / total) << "%)"
-                  << "  rate=" << std::setprecision(0) << rate << "/s"
-                  << "  ETA="  << std::setprecision(1) << eta << "s"
-                  << "  best=" << best.load()                  
+                  << "  rate =" << std::setprecision(0) << rate << "/s"
+                  << "  ETA ="  << std::setprecision(1) << eta << "s"
+                  << "  best =" << best.load()<<"\t\t\t"<<RESET                  
                   << std::flush;
     }
     std::cout << "\n";
@@ -759,16 +716,28 @@ int create_graph(int n, float p){
 
 int main(){
 
-
     
     int choice = -1;
     while (1)
     {   
-        cout<<"Текущая вероятность "<<PROBABILITY_CORRECT<<'\n';
+        cout<<"\nТекущая вероятность "<<PROBABILITY_CORRECT<<'\n'
+            <<"Текущий файл "<<PATH<<"\n\n";
         
-        cout<<"Выберите схему запуска:\n\t0) ВЫХОД\n\t1) pulls\n\t2) true-multithreading\n\t3) DSU\n\t4) test\n\t8) Создать граф\n\t9) Изменить параметры\n";
+        cout<<"Выберите схему запуска:"
+            <<RED<<"\n\t0) ВЫХОД"<<RESET
+            <<"\n\t1) pulls"
+            <<"\n\t2) true-multithreading"
+            <<"\n\t3) DSU"
+            <<"\n\t4) test"
+            <<"\n\t5) Характеристики графа"
+            <<"\n\t8) Создать граф"
+            <<"\n\t9) Изменить вероятность"
+            <<"\n\t10) Изменить входной файл графа\n";
         std::cin>>choice;
-        cout<<"\n- - -v- - - Выходные данные - - -v- - - \n";
+        cout<<GREEN<<"\n- - -v- - -    Выходные данные    - - -v- - - \n"<<RESET;
+    
+    std::fstream t(PATH,std::ios::in);
+    Graph gt(t);
     switch (choice)
     {
     case 1:
@@ -785,6 +754,10 @@ int main(){
         //DSU_singleCore();
         test();
         break;
+    case 5:
+        cout<<"\nКол-во вершин: "<<gt.get_count_vertex()
+            <<"\nКол-во рёбер: "<<gt.get_edges_count()<<"\n";
+        break;
     case 8:{
 
         int n_l = 0;
@@ -793,11 +766,18 @@ int main(){
         std::cin>>n_l;
         cout<<"Введите вероятность появления ребра: \n";
         std::cin>>p_l;
+        if(p_l > 1.0) p_l = 1.0;
         create_graph(n_l,p_l);
         break;}
     case 9:
         cout<<"Введите вероятность с которой хотите найти минимальный разрез в формате(0.ddd)\n";
         std::cin>>PROBABILITY_CORRECT;
+        if(PROBABILITY_CORRECT > 1.0) PROBABILITY_CORRECT = 1.0;
+        break;
+    case 10:
+        cout<<"Введите пусть к файлу графа (по умолчанию 'tmp_graph')"
+        <<"\n(Граф должен быть связыным, отдельной проверки этого нет):\n";
+        std::cin>>PATH;
         break;
     case 0:
         return 0;
@@ -805,7 +785,7 @@ int main(){
         cout<<"\nНеверный ввод\n";
         break;
     }
-        cout<<"\n- - -^- - - Конец выходных данных - - -^- - - \n";
+        cout<<GREEN<<"\n- - -^- - - Конец выходных данных - - -^- - - \n"<<RESET;
     }
     return 0;
 }
