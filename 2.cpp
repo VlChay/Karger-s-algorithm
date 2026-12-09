@@ -560,7 +560,7 @@ int main_fastModel() {
     std::atomic<int> best{base.get_edges_count()};
     std::atomic<int> next_task{0};
     std::atomic<int> done{0};                    // <-- счётчик выполненных
-    int summ_dummy_rand = 0;
+    double summ_dummy_rand = 0;
 
     const int nthreads = std::max(1u, std::thread::hardware_concurrency());
     cout<<"load therads: "<<nthreads<<'\n';
@@ -606,7 +606,7 @@ int main_fastModel() {
                   << "  ETA="  << std::setprecision(1) << eta << "s"
                   << "  best=" << best.load()
                   << "  avg miss rand =" << summ_dummy_rand / (d+1)
-                  <<RESET<< "\t\t\t"
+                  << "   ----<>"<<RESET
                   << std::flush;
     }
     std::cout << "\n";
@@ -639,7 +639,7 @@ int main_fastModel_withDSU() {
     std::atomic<int> best{base.get_edges_count()};
     std::atomic<int> next_task{0};
     std::atomic<int> done{0};                    // <-- счётчик выполненных
-    int summ_dummy_rand = 0;
+    double summ_dummy_rand = 0;
 
     const int nthreads = std::max(1u, std::thread::hardware_concurrency());
     cout<<"load therads: "<<nthreads<<'\n';
@@ -687,7 +687,7 @@ int main_fastModel_withDSU() {
                   << "  ETA ="  << std::setprecision(1) << eta << "s"
                   << "  best =" << best.load()
                   << "  avg miss rand =" << summ_dummy_rand / (d+1)
-                  <<"\t\t\t"<<RESET                  
+                  <<"   ----<>"<<RESET                  
                   << std::flush;
     }
     std::cout << "\n";
