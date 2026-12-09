@@ -39,7 +39,8 @@ class Graph{
     
     vector<vector<int>> matrix;
     std::unordered_set<size_t> blocked_vertexes;
-    
+    int summ_dummy_rand = 0;
+
     Graph(){};
     Graph(std::fstream& file){
         std::vector<std::pair<int, int>> edges;
@@ -209,13 +210,16 @@ class Graph{
         {
             u = get_rand(0,size);
             if(blocked_vertexes.find(u) == blocked_vertexes.end()) break;
+            summ_dummy_rand++;
         }
         int size_u = matrix[u].size()-1;
         while (1)
         {
             v = matrix[u][get_rand(0,size_u)];
             if(blocked_vertexes.find(v) == blocked_vertexes.end() && u != v) break;
+            summ_dummy_rand++;
         }
+        summ_dummy_rand /= 2;
         pull(u,v);    
         return 0;
     }
@@ -291,6 +295,7 @@ struct DSU
 {
     vector<int> DSU_size , parrent;
     Graph& base;
+    int dummy_rand = 0;
 
     DSU(int n, Graph& gbase) : DSU_size(n+1), parrent(n+1),base(gbase){
         for(int i = 0;i < n;i++){
@@ -400,11 +405,12 @@ struct DSU
         while (sq > 2)
         {
             int u = get_rand(0, base.matrix.size()-1);
-            int v = get_rand(0, base.matrix.size()-1);
+            //int v = get_rand(0, base.matrix.size()-1);
+            int v = base.matrix[u][get_rand(0, base.matrix[u].size()-1)];
             //std::set<int> q(parrent.begin(),parrent.end()-1);
             //cout<<"\n\tsets: "<<q.size()<<' '<<u<<' '<<v <<'\n';
             //if(q.size()<=2){break;}
-            if(u == v or getParrent(u) == getParrent(v)) continue;
+            if(u == v or getParrent(u) == getParrent(v)) {dummy_rand++;  continue;}
             if(base.is_connected(u,v)){ connect(u,v); sq--;}
 
         }
@@ -554,6 +560,7 @@ int main_fastModel() {
     std::atomic<int> best{base.get_edges_count()};
     std::atomic<int> next_task{0};
     std::atomic<int> done{0};                    // <-- счётчик выполненных
+    int summ_dummy_rand = 0;
 
     const int nthreads = std::max(1u, std::thread::hardware_concurrency());
     cout<<"load therads: "<<nthreads<<'\n';
@@ -565,7 +572,7 @@ int main_fastModel() {
 
             Graph g = base;
             int cut = g.run_Karger();
-
+            summ_dummy_rand += g.summ_dummy_rand;
             int cur = best.load(std::memory_order_relaxed);
             while (cut < cur &&
                    !best.compare_exchange_weak(cur, cut, std::memory_order_relaxed)) {}
@@ -592,12 +599,14 @@ int main_fastModel() {
         double rate = d / elapsed;                  // задач/сек
         double eta  = rate > 0 ? (total - d) / rate : 0;
 
-        std::cout << "\r" << d << "/" << total
+        std::cout <<YELLOW<< "\r" << d << "/" << total
                   << "  (" << std::fixed << std::setprecision(1)
                   << (100.0 * d / total) << "%)"
                   << "  rate=" << std::setprecision(0) << rate << "/s"
                   << "  ETA="  << std::setprecision(1) << eta << "s"
-                  << "  best=" << best.load() << "\t\t\t"
+                  << "  best=" << best.load()
+                  << "  avg miss rand =" << summ_dummy_rand / (d+1)
+                  <<RESET<< "\t\t\t"
                   << std::flush;
     }
     std::cout << "\n";
@@ -605,7 +614,10 @@ int main_fastModel() {
     for (auto& th : threads) th.join();
 
     std::cout << "Итого: " << total << " прогонов, "
-              << "лучший разрез = " << best.load() << "\n";
+              << "лучший разрез = " << best.load() 
+              <<"\nв среднем "<< summ_dummy_rand / total <<" промахов в выборе вершины на проход "
+              <<"("<<(float)(summ_dummy_rand / total)/n * 100.0 <<"%)"
+              << "\n";
               
     return 0;
 }
@@ -627,6 +639,7 @@ int main_fastModel_withDSU() {
     std::atomic<int> best{base.get_edges_count()};
     std::atomic<int> next_task{0};
     std::atomic<int> done{0};                    // <-- счётчик выполненных
+    int summ_dummy_rand = 0;
 
     const int nthreads = std::max(1u, std::thread::hardware_concurrency());
     cout<<"load therads: "<<nthreads<<'\n';
@@ -639,6 +652,7 @@ int main_fastModel_withDSU() {
             Graph g = base;
             DSU dsu(base.get_count_vertex(),base);
             int cut = dsu.process();
+            summ_dummy_rand += dsu.dummy_rand;
 
             int cur = best.load(std::memory_order_relaxed);
             while (cut < cur &&
@@ -671,7 +685,9 @@ int main_fastModel_withDSU() {
                   << (100.0 * d / total) << "%)"
                   << "  rate =" << std::setprecision(0) << rate << "/s"
                   << "  ETA ="  << std::setprecision(1) << eta << "s"
-                  << "  best =" << best.load()<<"\t\t\t"<<RESET                  
+                  << "  best =" << best.load()
+                  << "  avg miss rand =" << summ_dummy_rand / (d+1)
+                  <<"\t\t\t"<<RESET                  
                   << std::flush;
     }
     std::cout << "\n";
@@ -679,7 +695,10 @@ int main_fastModel_withDSU() {
     for (auto& th : threads) th.join();
 
     std::cout << "Итого: " << total << " прогонов, "
-              << "лучший разрез = " << best.load() << "\n";
+              << "лучший разрез = " << best.load() 
+            <<"\nв среднем "<< summ_dummy_rand / total <<" промахов в выборе вершины на проход "
+            <<"("<<(float)(summ_dummy_rand / total)/n * 100.0 <<"%)"
+              << "\n";
               
     return 0;
 }
