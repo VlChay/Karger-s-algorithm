@@ -40,6 +40,7 @@ class Graph{
     vector<vector<int>> matrix;
     std::unordered_set<size_t> blocked_vertexes;
     int summ_dummy_rand = 0;
+    vector<vector<bool>> C;
 
     Graph(){};
     Graph(std::fstream& file){
@@ -66,11 +67,17 @@ class Graph{
 
         for (int i = 0; i <= max_vertex; i++){
             add_vertex();
+            int n = edges.size();
+            matrix[i].reserve(n/2+1);
+            
         }
+        C = vector<vector<bool>>(max_vertex+1, vector<bool>(max_vertex+1,false));
         for (auto& [u, v] : edges){
-            if (std::find(matrix[u].begin(), matrix[u].end(), v) == matrix[u].end()){
-                add_edge(u, v);
-            }
+            add_edge(u, v);
+            C[u][v] = true;
+            C[v][u] = true;
+            /*if (std::find(matrix[u].begin(), matrix[u].end(), v) == matrix[u].end()){
+            }*/
         }
     }
     ~Graph(){
@@ -141,7 +148,7 @@ class Graph{
             throw std::runtime_error("Vertexes were deleted before");
         }
         if (u == v) return;
-
+        
         //cout<<"\npull "<<u<<" and "<<v<<'\n';
         vector<int> merged;
         merged.reserve(matrix[v].size());
@@ -157,12 +164,13 @@ class Graph{
         matrix[u].insert(matrix[u].end(), merged.begin(), merged.end());
         erase_vertex(v);
         check_loop(u);
-        matrix[u].erase(
+        
+        /*matrix[u].erase(
             std::remove_if(matrix[u].begin(), matrix[u].end(),
                 [this](int x){
                     return blocked_vertexes.find(x) != blocked_vertexes.end();
                 }),
-            matrix[u].end());
+            matrix[u].end());*/
     }
    
     void make_min_graph(){
@@ -185,7 +193,7 @@ class Graph{
    
     void generate(float p){
         make_min_graph();
-
+        p = p / 2.0;
     // 3. Задаем ПРАВИЛО ИГРЫ (распределение Бернулли). 
     
         std::bernoulli_distribution d(p); 
@@ -206,20 +214,23 @@ class Graph{
         //std::uniform_int_distribution<> r(0, matrix.size()-1);
         int size = matrix.size()-1;
         int u,v;
+        int l_summ_dummy_rand = 0;
         while (1)
         {
             u = get_rand(0,size);
-            if(blocked_vertexes.find(u) == blocked_vertexes.end()) break;
-            summ_dummy_rand++;
+            v = get_rand(0,size);
+            if(blocked_vertexes.find(u) == blocked_vertexes.end() && blocked_vertexes.find(v) == blocked_vertexes.end()
+                && u!=v && is_connected(u,v)) break;
+            l_summ_dummy_rand++;
         }
-        int size_u = matrix[u].size()-1;
+        /*int size_u = matrix[u].size()-1;
         while (1)
         {
             v = matrix[u][get_rand(0,size_u)];
             if(blocked_vertexes.find(v) == blocked_vertexes.end() && u != v) break;
-            summ_dummy_rand++;
-        }
-        summ_dummy_rand /= 2;
+            l_summ_dummy_rand++;
+        }*/
+        summ_dummy_rand += l_summ_dummy_rand;
         pull(u,v);    
         return 0;
     }
@@ -237,6 +248,7 @@ class Graph{
         for (int i =0; i < matrix[u].size();i++){
             if(matrix[u][i] == v) return true;
         }
+        
         return false;
     }
 
@@ -405,13 +417,14 @@ struct DSU
         while (sq > 2)
         {
             int u = get_rand(0, base.matrix.size()-1);
-            //int v = get_rand(0, base.matrix.size()-1);
-            int v = base.matrix[u][get_rand(0, base.matrix[u].size()-1)];
+            int v = get_rand(0, base.matrix.size()-1);
+            //int v = base.matrix[u][get_rand(0, base.matrix[u].size()-1)];
             //std::set<int> q(parrent.begin(),parrent.end()-1);
             //cout<<"\n\tsets: "<<q.size()<<' '<<u<<' '<<v <<'\n';
             //if(q.size()<=2){break;}
             if(u == v or getParrent(u) == getParrent(v)) {dummy_rand++;  continue;}
             if(base.is_connected(u,v)){ connect(u,v); sq--;}
+            else{dummy_rand++;}
 
         }
         
@@ -560,7 +573,7 @@ int main_fastModel() {
     std::atomic<int> best{base.get_edges_count()};
     std::atomic<int> next_task{0};
     std::atomic<int> done{0};                    // <-- счётчик выполненных
-    double summ_dummy_rand = 0;
+    std::atomic<double> summ_dummy_rand(0);
 
     const int nthreads = std::max(1u, std::thread::hardware_concurrency());
     cout<<"load therads: "<<nthreads<<'\n';
@@ -572,7 +585,7 @@ int main_fastModel() {
 
             Graph g = base;
             int cut = g.run_Karger();
-            summ_dummy_rand += g.summ_dummy_rand;
+            summ_dummy_rand = summ_dummy_rand + (double)g.summ_dummy_rand;
             int cur = best.load(std::memory_order_relaxed);
             while (cut < cur &&
                    !best.compare_exchange_weak(cur, cut, std::memory_order_relaxed)) {}
@@ -639,7 +652,7 @@ int main_fastModel_withDSU() {
     std::atomic<int> best{base.get_edges_count()};
     std::atomic<int> next_task{0};
     std::atomic<int> done{0};                    // <-- счётчик выполненных
-    double summ_dummy_rand = 0;
+    std::atomic<double> summ_dummy_rand(0);
 
     const int nthreads = std::max(1u, std::thread::hardware_concurrency());
     cout<<"load therads: "<<nthreads<<'\n';
@@ -652,7 +665,7 @@ int main_fastModel_withDSU() {
             Graph g = base;
             DSU dsu(base.get_count_vertex(),base);
             int cut = dsu.process();
-            summ_dummy_rand += dsu.dummy_rand;
+            summ_dummy_rand = summ_dummy_rand + dsu.dummy_rand;
 
             int cur = best.load(std::memory_order_relaxed);
             while (cut < cur &&
@@ -733,6 +746,56 @@ int create_graph(int n, float p){
     return 0;
 }
 
+int main_compare(int count){
+    std::fstream inGraph(PATH,std::ios::in);
+    Graph base_classic(inGraph);
+    DSU base_dsu(base_classic.get_count_vertex(),base_classic);
+    cout<<"\nПрогон DSU на одном потоке\n";
+    
+    
+    vector<DSU> vD;
+    for(int i = 0;i < count; i++) {
+        DSU tmp = base_dsu;
+        vD.push_back(tmp);
+    }
+    
+    auto t_start = std::chrono::steady_clock::now();
+    int cut = base_classic.get_edges_count();
+    for(int i = 0;i < count; i++) {
+        
+        cut =std::min(vD[i].process(),cut);
+    }
+    
+    auto now = std::chrono::steady_clock::now();
+    double elapsed_dsu = std::chrono::duration<double>(now - t_start).count();
+
+    cout<<"dsu закончила работу\n";
+    cout<<"\nПрогон классики на одном потоке\n";
+    
+    vector<Graph> vG;
+    for(int i = 0;i < count; i++) {
+        Graph tmp = base_classic;
+        vG.push_back(tmp);
+    }
+    
+    t_start = std::chrono::steady_clock::now();
+    cut = base_classic.get_edges_count();
+    for(int i = 0;i < count; i++) {
+        
+        cut =std::min(vG[i].run_Karger(),cut);
+    }
+    now = std::chrono::steady_clock::now();
+    
+    double elapsed_classic = std::chrono::duration<double>(now - t_start).count();
+
+    cout<<"DSU выполнила прогон на "<<count<<" запусков за "<< elapsed_dsu<<"c\n"
+        <<"Классическая реализация выполнила прогон на "<<count<<" запусков за "<< elapsed_classic<<"c\n";
+    
+    if(elapsed_classic >= elapsed_dsu) cout<<"Классическая реализация медленнее на "<<((float)elapsed_classic/elapsed_dsu - 1.0)*100.0<<"%\n";
+    else cout<<"DSU медленнее на "<<((float)elapsed_dsu/elapsed_classic - 1.0)*100.0<<"%\n";
+    return 0;
+}   
+
 int main(){
 
     
@@ -744,7 +807,7 @@ int main(){
         
         cout<<"Выберите схему запуска:"
             <<RED<<"\n\t0) ВЫХОД"<<RESET
-            <<"\n\t1) pulls"
+            <<"\n\t1) Сравнение классики и dsu"
             <<"\n\t2) true-multithreading"
             <<"\n\t3) DSU"
             <<"\n\t4) test"
@@ -757,10 +820,13 @@ int main(){
     
     std::fstream t(PATH,std::ios::in);
     Graph gt(t);
+    int count = 0;
     switch (choice)
     {
     case 1:
-        main_pullsModel();
+        cout<<"Введите кол-во прогонов для замера (замер производится на 1 поток):\n";
+        std::cin>>count;
+        main_compare(count);
         break;
     
     case 2:
@@ -777,6 +843,7 @@ int main(){
         cout<<"\nКол-во вершин: "<<gt.get_count_vertex()
             <<"\nКол-во рёбер: "<<gt.get_edges_count()<<"\n";
         break;
+    
     case 8:{
 
         int n_l = 0;
