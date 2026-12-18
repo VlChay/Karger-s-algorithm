@@ -312,10 +312,7 @@ int DSU_singleCore(){
     worker_list.push_back(tmp);
     for(int i = 0; i < total;i++){
 
-        while (worker_list.size() > 1)
-        {
-            
-        }
+        worker_list[worker_list.size()-1];
         
 
     }
