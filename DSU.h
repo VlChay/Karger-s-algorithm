@@ -91,6 +91,8 @@ struct DSU
     */
 
     int process();
+    int new_process();
+    DSU* pack(int t);
 };
 
 #endif

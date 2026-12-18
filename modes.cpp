@@ -205,7 +205,9 @@ int main_fastModel_withDSU() {
     int n = base.get_count_vertex();
 
     float probability_correct = PROBABILITY_CORRECT;
-    int total = (n*n / 2) * std::log(1.0 / (1.0 - probability_correct));
+    
+    int total = 2 * std::log(n)*std::log(1.0/(1.0 - probability_correct));
+
     cout<<"Для результата с вероятностью >= "<< probability_correct<<" нужно "
     << total<<" прогонов в "<<(total / streams)+1<<" запусках \n";
     cout<<"press enter for start or Ctrl+C for interapt ";
@@ -220,6 +222,9 @@ int main_fastModel_withDSU() {
 
     const int nthreads = std::max(1u, std::thread::hardware_concurrency());
     cout<<"load therads: "<<nthreads<<'\n';
+    
+    
+    
     auto worker = [&]() {
         //thread_local std::mt19937 rng(std::random_device{}());
         while (true) {
@@ -290,16 +295,34 @@ int test(){
 }
 
 int DSU_singleCore(){
-    int n = 100;
+    std::fstream inGraph("tmp_graph",std::ios::in);
+    Graph base(inGraph);
+    int n = base.get_count_vertex();
     float p = 0.5;
     float probability_correct = PROBABILITY_CORRECT;
-    int total = (n*n / 2) * std::log(1.0 / (1.0 - probability_correct));
-    std::fstream inGraph("tmp_graph",std::ios::in);
-     Graph base(inGraph);
+    //int total = (n*n / 2) * std::log(1.0 / (1.0 - probability_correct));
+    int total = 10;
+    DSU dbase(base.get_count_vertex(),base);
+    int cut = n;
+    int t = n;
+    vector<DSU*> worker_list(10);
+    t = t / 1.414;
+    DSU* tmp = dbase.pack(t);
+    worker_list.push_back(tmp);
+    worker_list.push_back(tmp);
     for(int i = 0; i < total;i++){
-        DSU dsu(base.get_count_vertex(),base);
-        dsu.process();
+
+        while (worker_list.size() > 1)
+        {
+            
+        }
+        
+
     }
+
+    for(auto t:worker_list) delete t;
+    delete tmp;
+
     return 0;
 }
 
