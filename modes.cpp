@@ -16,7 +16,7 @@
 #include "Graph.h"
 #include "DSU.h"
 #include "globals.h"
-
+#include "modes.h"
 
 int main_pullsModel(){ // pulls model
     std::fstream file1("gui/gui1",std::ios::out);
@@ -203,10 +203,11 @@ int main_fastModel_withDSU() {
     std::fstream inGraph(PATH,std::ios::in);
     Graph base(inGraph);
     int n = base.get_count_vertex();
-
+    cout<<n;
     float probability_correct = PROBABILITY_CORRECT;
     
-    int total = 2 * std::log(n)*std::log(1.0/(1.0 - probability_correct));
+    int total = (n*n / 2) * std::log(1.0 / (1.0 - probability_correct));
+    
 
     cout<<"Для результата с вероятностью >= "<< probability_correct<<" нужно "
     << total<<" прогонов в "<<(total / streams)+1<<" запусках \n";
@@ -276,50 +277,34 @@ int main_fastModel_withDSU() {
 
     for (auto& th : threads) th.join();
 
+    auto now = std::chrono::steady_clock::now();
+    double needtime = std::chrono::duration<double>(now - t_start).count();
+
     std::cout << "Итого: " << total << " прогонов, "
               << "лучший разрез = " << best.load()
-            <<"\nв среднем "<< summ_dummy_rand / total <<" промахов в выборе вершины на проход "
-            <<"("<<(float)(summ_dummy_rand / total)/n * 100.0 <<"%)"
-              << "\n";
+              <<"\nв среднем "<< summ_dummy_rand / total <<" промахов в выборе вершины на проход "
+              <<"("<<(float)(summ_dummy_rand / total)/n * 100.0 <<"%)"
+              << "\n"
+              <<RED<<"Затраченное время "<< needtime<<RESET<<"\n";
 
     return 0;
 }
 
 int test(){
-    std::fstream inGraph("in",std::ios::in);
-     Graph base(inGraph);
+    std::fstream inGraph(PATH,std::ios::in);
+    Graph base(inGraph);
 
     DSU dsu(base.get_count_vertex(),base);
-    cout<<dsu.process()<<'\n';
+    cout<<dsu.new_process()<<'\n';
     return 0;
 }
 
 int DSU_singleCore(){
-    std::fstream inGraph("tmp_graph",std::ios::in);
-    Graph base(inGraph);
-    int n = base.get_count_vertex();
-    float p = 0.5;
-    float probability_correct = PROBABILITY_CORRECT;
-    //int total = (n*n / 2) * std::log(1.0 / (1.0 - probability_correct));
-    int total = 10;
-    DSU dbase(base.get_count_vertex(),base);
-    int cut = n;
-    int t = n;
-    vector<DSU*> worker_list(10);
-    t = t / 1.414;
-    DSU* tmp = dbase.pack(t);
-    worker_list.push_back(tmp);
-    worker_list.push_back(tmp);
-    for(int i = 0; i < total;i++){
+    std::fstream inGraph(PATH,std::ios::in);
+     Graph base(inGraph);
 
-        worker_list[worker_list.size()-1];
-        
-
-    }
-
-    for(auto t:worker_list) delete t;
-    delete tmp;
-
+    DSU dsu(base.get_count_vertex(),base);
+    cout<<dsu.process()<<'\n';
     return 0;
 }
 
@@ -377,5 +362,96 @@ int main_compare(int count){
 
     if(elapsed_classic >= elapsed_dsu) cout<<"Классическая реализация медленнее на "<<((float)elapsed_classic/elapsed_dsu - 1.0)*100.0<<"%\n";
     else cout<<"DSU медленнее на "<<((float)elapsed_dsu/elapsed_classic - 1.0)*100.0<<"%\n";
+    return 0;
+}
+
+
+int main_fastModel_withDSU_IMP() {
+    std::fstream inGraph(PATH,std::ios::in);
+    Graph base(inGraph);
+    int n = base.get_count_vertex();
+    cout<<n;
+    float probability_correct = PROBABILITY_CORRECT;
+    
+    int total = 2.0 * std::log(n) * std::log(1.0/(1.0-probability_correct));
+    
+
+    cout<<"Для результата с вероятностью >= "<< probability_correct<<" нужно "
+    << total<<" прогонов в "<<(total / streams)+1<<" запусках \n";
+    cout<<"press enter for start or Ctrl+C for interapt ";
+    std::cin.get();
+
+    DSU dsu(base.get_count_vertex(),base);
+
+    std::atomic<int> best{base.get_edges_count()};
+    std::atomic<int> next_task{0};
+    std::atomic<int> done{0};                    // <-- счётчик выполненных
+    std::atomic<double> summ_dummy_rand(0);
+
+    const int nthreads = std::max(1u, std::thread::hardware_concurrency());
+    cout<<"load therads: "<<nthreads<<'\n';
+    
+    
+    
+    auto worker = [&]() {
+        //thread_local std::mt19937 rng(std::random_device{}());
+        while (true) {
+            int t = next_task.fetch_add(1, std::memory_order_relaxed);
+            if (t >= total) break;
+
+            Graph g = base;
+            DSU dsu(base.get_count_vertex(),base);
+            int cut = dsu.new_process();
+            summ_dummy_rand = summ_dummy_rand + dsu.dummy_rand;
+
+            int cur = best.load(std::memory_order_relaxed);
+            while (cut < cur &&
+                   !best.compare_exchange_weak(cur, cut, std::memory_order_relaxed)) {}
+
+            done.fetch_add(1, std::memory_order_relaxed);   // <-- +1 задача
+        }
+    };
+
+    std::vector<std::thread> threads;
+    for (int i = 0; i < nthreads; ++i) threads.emplace_back(worker);
+
+    // --- Печать прогресса из main, пока потоки работают ---
+    auto t_start = std::chrono::steady_clock::now();
+    int last_done = -1;
+    while (done.load() < total) {
+        std::this_thread::sleep_for(std::chrono::milliseconds(200));
+
+        int d = done.load();
+        if (d == last_done) continue;              // ничего не изменилось — не спамим
+        last_done = d;
+
+        auto now = std::chrono::steady_clock::now();
+        double elapsed = std::chrono::duration<double>(now - t_start).count();
+        double rate = d / elapsed;                  // задач/сек
+        double eta  = rate > 0 ? (total - d) / rate : 0;
+
+        std::cout <<YELLOW<< "\r" << d << "/" << total
+                  << "  (" << std::fixed << std::setprecision(1)
+                  << (100.0 * d / total) << "%)"
+                  << "  rate =" << std::setprecision(0) << rate << "/s"
+                  << "  ETA ="  << std::setprecision(1) << eta << "s"
+                  << "  best =" << best.load()
+                  << "  avg miss rand =" << summ_dummy_rand / (d+1)
+                  <<"   ----<>"<<RESET
+                  << std::flush;
+    }
+    std::cout << "\n";
+
+    for (auto& th : threads) th.join();
+    auto now = std::chrono::steady_clock::now();
+    double needtime = std::chrono::duration<double>(now - t_start).count();
+
+    std::cout << "Итого: " << total << " прогонов, "
+              << "лучший разрез = " << best.load()
+              <<"\nв среднем "<< summ_dummy_rand / total <<" промахов в выборе вершины на проход "
+              <<"("<<(float)(summ_dummy_rand / total)/n * 100.0 <<"%)"
+              << "\n"
+              <<RED<<"Затраченное время "<< needtime<<RESET<<"\n";
+
     return 0;
 }

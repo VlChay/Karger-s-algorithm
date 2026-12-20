@@ -2,7 +2,7 @@
 #include <fstream>
 #include "Graph.h"
 #include "globals.h"
-#include "modes.cpp"
+#include "modes.h"
 
 int main(){
 
@@ -20,6 +20,7 @@ int main(){
             <<"\n\t3) DSU"
             <<"\n\t4) test"
             <<"\n\t5) Характеристики графа"
+            <<"\n\t6) Улучшенная DSU"
             <<"\n\t8) Создать граф"
             <<"\n\t9) Изменить вероятность"
             <<"\n\t10) Изменить входной файл графа\n";
@@ -51,7 +52,9 @@ int main(){
         cout<<"\nКол-во вершин: "<<gt.get_count_vertex()
             <<"\nКол-во рёбер: "<<gt.get_edges_count()<<"\n";
         break;
-
+    case 6:
+        main_fastModel_withDSU_IMP();
+        break;
     case 8:{
 
         int n_l = 0;

@@ -73,11 +73,11 @@ class Graph{
         }
         C = vector<vector<bool>>(max_vertex+1, vector<bool>(max_vertex+1,false));
         for (auto& [u, v] : edges){
-            add_edge(u, v);
             C[u][v] = true;
             C[v][u] = true;
-            /*if (std::find(matrix[u].begin(), matrix[u].end(), v) == matrix[u].end()){
-            }*/
+            if (std::find(matrix[u].begin(), matrix[u].end(), v) == matrix[u].end()){
+                add_edge(u, v);
+            }
         }
     }
     ~Graph(){
@@ -219,8 +219,8 @@ class Graph{
         {
             u = get_rand(0,size);
             v = get_rand(0,size);
-            if(blocked_vertexes.find(u) == blocked_vertexes.end() && blocked_vertexes.find(v) == blocked_vertexes.end()
-                && u!=v && is_connected(u,v)) break;
+            if(u!=v && blocked_vertexes.find(u) == blocked_vertexes.end() && blocked_vertexes.find(v) == blocked_vertexes.end()
+                 && is_connected(u,v)) break;
             l_summ_dummy_rand++;
         }
         /*int size_u = matrix[u].size()-1;
@@ -587,6 +587,7 @@ int main_fastModel() {
             int cut = g.run_Karger();
             summ_dummy_rand = summ_dummy_rand + (double)g.summ_dummy_rand;
             int cur = best.load(std::memory_order_relaxed);
+            //if(cur == 1){done = total;}
             while (cut < cur &&
                    !best.compare_exchange_weak(cur, cut, std::memory_order_relaxed)) {}
 
@@ -665,9 +666,10 @@ int main_fastModel_withDSU() {
             Graph g = base;
             DSU dsu(base.get_count_vertex(),base);
             int cut = dsu.process();
-            summ_dummy_rand = summ_dummy_rand + dsu.dummy_rand;
+            summ_dummy_rand = summ_dummy_rand + (double)dsu.dummy_rand;
 
             int cur = best.load(std::memory_order_relaxed);
+            //if(cur == 1){done = total;}
             while (cut < cur &&
                    !best.compare_exchange_weak(cur, cut, std::memory_order_relaxed)) {}
 
@@ -717,7 +719,7 @@ int main_fastModel_withDSU() {
 }
 
 int test(){
-    std::fstream inGraph("in",std::ios::in);
+    std::fstream inGraph(PATH,std::ios::in);
      Graph base(inGraph);
 
     DSU dsu(base.get_count_vertex(),base);
@@ -841,7 +843,9 @@ int main(){
         break;
     case 5:
         cout<<"\nКол-во вершин: "<<gt.get_count_vertex()
-            <<"\nКол-во рёбер: "<<gt.get_edges_count()<<"\n";
+            <<"\nКол-во рёбер: "<<gt.get_edges_count()
+            <<"\nСредняя плотность: "<<(float)gt.get_edges_count()/(gt.get_count_vertex()*(gt.get_count_vertex()-1.0))
+            <<'\n';
         break;
     
     case 8:{

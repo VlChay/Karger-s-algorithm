@@ -8,6 +8,7 @@ struct DSU
 {
     vector<int> DSU_size , parrent;
     Graph& base;
+    int curr_c_vertexes;
     int dummy_rand = 0;
 
     DSU(int n, Graph& gbase);
@@ -92,7 +93,7 @@ struct DSU
 
     int process();
     int new_process();
-    DSU* pack(int t);
+    
 };
 
 #endif
